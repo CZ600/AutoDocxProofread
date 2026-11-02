@@ -1,10 +1,10 @@
 /**
- * dsh-docx-proofread client plugin (Web).
+ * dsh-wordsmith client plugin (Web).
  *
  * 两个 UI 接入点：
  * 1. `proofread_docx` toolview（会话卡片）：摘要 + 自动/手动打开侧栏；
  *    betterSidebar 缺席时内联预览兜底。
- * 2. better-sidebar 侧栏页签 `docx-proofread:preview`（通过其开放的
+ * 2. better-sidebar 侧栏页签 `wordsmith:preview`（通过其开放的
  *    ctx.betterSidebar.registerTab 注册）：docx 预览 + 校对高亮本体。
  *
  * 文件读取走 ctx.remote.workspaceFiles.readBytes（typert RemoteResult，
@@ -13,7 +13,7 @@
  * betterSidebar 用嵌套 ctx.inject 声明：服务未安装时该 fiber 一直等待、
  * 不报错（插件退化为 toolview 内联预览），出现/消失时自动注册/注销。
  *
- * @module dsh-docx-proofread/client
+ * @module dsh-wordsmith/client
  */
 
 import type { Context } from '@deepseek-ai/cordis'
@@ -22,13 +22,13 @@ import { ProofreadSidebarTab } from './ProofreadSidebarTab'
 import { createWorkspaceFileReader } from './fileAccess'
 import { injectToolviewStyles } from './styles'
 
-export const name = 'docx-proofread-client'
+export const name = 'wordsmith-client'
 
 // remote.workspaceFiles: whole-file byte reads (32MB cap) for the preview.
 export const inject = ['slots', 'remote', 'remote.workspaceFiles']
 
 /** better-sidebar 页签类型 id（同时是 SidebarTab.type）。 */
-export const SIDEBAR_TAB_TYPE = 'docx-proofread:preview'
+export const SIDEBAR_TAB_TYPE = 'wordsmith:preview'
 
 function docxBaseName(path: string | undefined): string {
   if (!path) return ''

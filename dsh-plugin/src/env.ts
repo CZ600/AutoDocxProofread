@@ -14,7 +14,8 @@ import { setLogDirResolver } from '../../src/main/logger'
 
 /** Persistent plugin home: prompt-settings.json lives here, logs under ./logs. */
 export function pluginDataDir(): string {
-  return process.env.DSH_DOCX_PROOFREAD_HOME ?? path.join(os.homedir(), '.dsh-docx-proofread')
+  // 旧名环境变量兜底：改名前设置过 DSH_DOCX_PROOFREAD_HOME 的环境继续生效
+  return process.env.DSH_WORDSMITH_HOME ?? process.env.DSH_DOCX_PROOFREAD_HOME ?? path.join(os.homedir(), '.dsh-wordsmith')
 }
 
 let installed = false

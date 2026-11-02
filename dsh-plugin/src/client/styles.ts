@@ -135,12 +135,12 @@ let injected = false
 
 export function injectToolviewStyles(): void {
   if (injected || typeof document === 'undefined') return
-  if (document.getElementById('dsh-docx-proofread-styles')) {
+  if (document.getElementById('dsh-wordsmith-styles')) {
     injected = true
     return
   }
   const style = document.createElement('style')
-  style.id = 'dsh-docx-proofread-styles'
+  style.id = 'dsh-wordsmith-styles'
   style.textContent = CSS
   document.head.appendChild(style)
   injected = true

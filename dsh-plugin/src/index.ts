@@ -1,5 +1,5 @@
 /**
- * dsh-docx-proofread host plugin.
+ * dsh-wordsmith host plugin.
  *
  * Registers three model tools (proofread_docx / apply_corrections / docx_info)
  * and one runtime skill teaching the review workflow. The proofreading engine
@@ -8,10 +8,10 @@
  * re-routed through the harness's ctx.llm, and the RAG knowledge base is
  * deferred to phase 2.
  *
- * Install as a profile bundle (`dsh plugin --profile <name> add dsh-docx-proofread`)
+ * Install as a profile bundle (`dsh plugin --profile <name> add dsh-wordsmith`)
  * or mount directly with `--patch`.
  *
- * @module dsh-docx-proofread
+ * @module dsh-wordsmith
  */
 
 import { readFileSync } from 'node:fs'
@@ -23,12 +23,12 @@ import { DEFAULT_PROVIDER } from './llmBridge'
 
 const SKILL_FILE = fileURLToPath(new URL('../skill/SKILL.md', import.meta.url))
 
-const SKILL_NAME = 'docx-proofread'
+const SKILL_NAME = 'wordsmith'
 const SKILL_DESCRIPTION =
-  'Word 文档校对:错词/综合校对与全文润色,生成建议清单、预览高亮、确认后保格式应用回文档。' +
-  '用户要求"校对/检查/润色这份 Word 文档"、"改错别字"时使用。'
+  'Word 文档校对:错词/综合校对/全文润色/降AI率改写,生成建议清单、预览高亮、确认后保格式应用回文档。' +
+  '用户要求"校对/检查/润色这份 Word 文档"、"改错别字"、"降低AI率"时使用。'
 
-export const name = 'docx-proofread'
+export const name = 'wordsmith'
 
 // 'llm' waits for the provider registry the model bridge streams through.
 export const inject = ['tools', 'llm']
@@ -46,7 +46,7 @@ export function apply(ctx: Context) {
         description: SKILL_DESCRIPTION,
         content: readFileSync(SKILL_FILE, 'utf8'),
         source: 'runtime',
-        provider: 'dsh-docx-proofread',
+        provider: 'dsh-wordsmith',
         defaultModel: DEFAULT_MODEL,
         defaultProvider: DEFAULT_PROVIDER,
       })
@@ -55,7 +55,7 @@ export function apply(ctx: Context) {
       ctx.tools.register(createDocxInfoTool())
       return dispose
     } catch (error) {
-      ctx.logger?.warn?.('dsh-docx-proofread: failed to register docx-proofread skill: ' + String(error))
+      ctx.logger?.warn?.('dsh-wordsmith: failed to register wordsmith skill: ' + String(error))
     }
   }
 

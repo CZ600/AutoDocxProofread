@@ -1,10 +1,10 @@
-# docx-proofread — Word 文档校对
+# wordsmith — Word 文档校对
 
-用大模型校对 Word 文档(.docx):**错词校对、综合校对、全文润色**,生成建议清单,用户确认后保格式应用回文档。所有模型调用走宿主配置的 provider(默认 `deepseek-official`),无需另行提供 API key。
+用大模型校对 Word 文档(.docx):**错词校对、综合校对、全文润色、降AI率改写**,生成建议清单,用户确认后保格式应用回文档。所有模型调用走宿主配置的 provider(默认 `deepseek-official`),无需另行提供 API key。
 
 ## 何时使用
 
-用户说"校对/检查这份 Word"、"帮我改错别字/病句"、"润色这份文档"时使用。降 AI 率改写与知识库检索暂不支持。
+用户说"校对/检查这份 Word"、"帮我改错别字/病句"、"润色这份文档"、"降低AI率/去机器味"时使用。知识库检索暂不支持。
 
 ## 核心工具
 
@@ -14,7 +14,7 @@
 | `proofread_docx` | 执行校对,建议写入 `<文档名>.corrections.json` |
 | `apply_corrections` | 把选中的建议应用为新文档 `<文档名>-proofread.docx` |
 
-`proofread_docx` 的 `proofType`:`wordError`(错词,按句,快)/`ComprehensiveError`(综合,按段,覆盖上下文一致性问题)/`polish`(整篇润色)。可选 `intensity`(strict/normal/loose)与 `background`(academic/news/official/daily)。
+`proofread_docx` 的 `proofType`:`wordError`(错词,按句,快)/`ComprehensiveError`(综合,按段,覆盖上下文一致性问题)/`polish`(整篇润色)/`reduceAI`(降AI率,逐段改写;跳过目录/表格/参考文献/英文段,仅改中文正文)。可选 `intensity`(strict/normal/loose)与 `background`(academic/news/official/daily),仅对前三种类型生效。
 
 ## 标准工作流(闭环)
 

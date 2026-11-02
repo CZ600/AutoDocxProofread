@@ -1,5 +1,5 @@
 /**
- * Tool definitions for dsh-docx-proofread.
+ * Tool definitions for dsh-wordsmith.
  *
  * Three tools wrap the shared engine:
  * - proofread_docx:   run LLM proofreading over a .docx, write corrections JSON

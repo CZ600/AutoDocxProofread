@@ -91,10 +91,10 @@ function makeFakeCtx() {
 
 test('bundle self-registers via window.__ModuleLoader__ and exports the plugin shape', () => {
   const mod = loadClientBundle(makeStubs())
-  assert.equal(mod.name, 'docx-proofread-client')
+  assert.equal(mod.name, 'wordsmith-client')
   assert.deepEqual(mod.inject, ['slots', 'remote', 'remote.workspaceFiles'])
   assert.equal(typeof mod.apply, 'function')
-  assert.equal(mod.SIDEBAR_TAB_TYPE, 'docx-proofread:preview')
+  assert.equal(mod.SIDEBAR_TAB_TYPE, 'wordsmith:preview')
 })
 
 test('apply registers the proofread_docx toolview with session-scoped readFile + openSidebarTab', async () => {
@@ -163,7 +163,7 @@ test('apply nests an inject on betterSidebar and registers the sidebar tab', () 
 
   assert.equal(registeredTabs.length, 1)
   const tab = registeredTabs[0]
-  assert.equal(tab.id, 'docx-proofread:preview')
+  assert.equal(tab.id, 'wordsmith:preview')
   assert.equal(typeof tab.title, 'string')
   assert.equal(typeof tab.component, 'function')
   assert.equal(tab.dedupeKey({ path: 'a.docx' }), 'a.docx')
@@ -189,7 +189,7 @@ test('openSidebarTab seeds the tab with path/title/meta and the sessionId scope'
   const meta = { docxPath: 'D:/t/报告.docx', correctionsFile: 'D:/t/报告.corrections.json', count: 3, generatedAt: 'g1' }
   assert.equal(openSidebarTab(meta), true)
   assert.equal(opens.length, 1)
-  assert.equal(opens[0].type, 'docx-proofread:preview')
+  assert.equal(opens[0].type, 'wordsmith:preview')
   assert.equal(opens[0].path, 'D:/t/报告.docx')
   assert.equal(opens[0].title, '报告.docx')
   assert.deepEqual(opens[0].meta, meta)
@@ -207,5 +207,5 @@ test('openSidebarTab passes the session scope when openTab takes (seed, scope)',
   openSidebarTab({ docxPath: 'a.docx' })
   assert.equal(calls.length, 1)
   assert.deepEqual(calls[0].scope, { sessionId: 'sess-9' })
-  assert.equal(calls[0].seed.type, 'docx-proofread:preview')
+  assert.equal(calls[0].seed.type, 'wordsmith:preview')
 })

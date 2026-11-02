@@ -60,7 +60,7 @@ function fakeLlmHost(correctionsJson, calls = []) {
 
 test('proofread_docx -> corrections.json -> apply_corrections round trip', async () => {
   const home = mkdtempSync(join(tmpdir(), 'dsh-proofread-'))
-  process.env.DSH_DOCX_PROOFREAD_HOME = home
+  process.env.DSH_WORDSMITH_HOME = home
   const work = mkdtempSync(join(tmpdir(), 'dsh-proofread-work-'))
   try {
     const docx = join(work, 'doc.docx')
@@ -117,13 +117,13 @@ test('proofread_docx -> corrections.json -> apply_corrections round trip', async
   } finally {
     rmSync(home, { recursive: true, force: true })
     rmSync(work, { recursive: true, force: true })
-    delete process.env.DSH_DOCX_PROOFREAD_HOME
+    delete process.env.DSH_WORDSMITH_HOME
   }
 })
 
 test('proofread_docx reduceAI -> paragraph rewrite round trip', async () => {
   const home = mkdtempSync(join(tmpdir(), 'dsh-proofread-'))
-  process.env.DSH_DOCX_PROOFREAD_HOME = home
+  process.env.DSH_WORDSMITH_HOME = home
   const work = mkdtempSync(join(tmpdir(), 'dsh-proofread-work-'))
   try {
     // reduceAI 跳过英文段（zh-CN 环境）且要求段落 ≥20 字、非标题，用中文正文段落做夹具：
@@ -180,13 +180,13 @@ test('proofread_docx reduceAI -> paragraph rewrite round trip', async () => {
   } finally {
     rmSync(home, { recursive: true, force: true })
     rmSync(work, { recursive: true, force: true })
-    delete process.env.DSH_DOCX_PROOFREAD_HOME
+    delete process.env.DSH_WORDSMITH_HOME
   }
 })
 
 test('llmBridge retries RATE_LIMIT failures then succeeds', async () => {
   const home = mkdtempSync(join(tmpdir(), 'dsh-proofread-'))
-  process.env.DSH_DOCX_PROOFREAD_HOME = home
+  process.env.DSH_WORDSMITH_HOME = home
   try {
     const plugin = await loadPlugin()
     await plugin.apply({ ...fakeLlmHost('[]'), tools: { register() {} } })
@@ -220,6 +220,6 @@ test('llmBridge retries RATE_LIMIT failures then succeeds', async () => {
     assert.equal(attempts, 2)
   } finally {
     rmSync(home, { recursive: true, force: true })
-    delete process.env.DSH_DOCX_PROOFREAD_HOME
+    delete process.env.DSH_WORDSMITH_HOME
   }
 })

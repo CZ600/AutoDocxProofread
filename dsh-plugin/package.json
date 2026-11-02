@@ -1,7 +1,7 @@
 {
-  "name": "dsh-docx-proofread",
+  "name": "dsh-wordsmith",
   "version": "0.1.0",
-  "description": "LLM-powered .docx proofreading for DeepSeek Harness: word error / comprehensive / polish proofreading with format-preserving apply (dsh-docx-proofread)",
+  "description": "A wordsmith for your Word: LLM-powered .docx proofreading / polishing / de-AI-flavor rewrites for DeepSeek Harness, with format-preserving apply and sidebar highlight preview",
   "type": "module",
   "main": "./dist/index.js",
   "exports": {
@@ -38,10 +38,20 @@
     "dsh",
     "dsh-plugin",
     "proofread",
+    "polish",
     "docx",
-    "word"
+    "word",
+    "wordsmith"
   ],
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/CZ600/dsh-wordsmith.git"
+  },
+  "homepage": "https://github.com/CZ600/dsh-wordsmith#readme",
+  "bugs": {
+    "url": "https://github.com/CZ600/dsh-wordsmith/issues"
+  },
   "peerDependencies": {
     "@deepseek-ai/cordis": ">=4",
     "@deepseek-ai/dsh-skill": "*",

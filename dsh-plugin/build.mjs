@@ -1,5 +1,5 @@
 /**
- * esbuild bundler for dsh-docx-proofread.
+ * esbuild bundler for dsh-wordsmith.
  *
  * Bundles the host plugin entry (src/index.ts) into dist/index.js with the
  * shared engine (../../src/main/*, ../../src/shared/*) inlined. Two engine
@@ -85,7 +85,7 @@ const result = await build({
 // materialization, matching packages/client/modules' lazy CJS contract.
 // React/jsx-runtime are baseline modules the loader provides; docx-preview is
 // bundled in. @deepseek-ai/* peers arrive via the boot graph.
-const CLIENT_PACKAGE_ID = 'dsh-docx-proofread'
+const CLIENT_PACKAGE_ID = 'dsh-wordsmith'
 const clientResult = await build({
   entryPoints: [resolve(root, 'src/client/index.tsx')],
   bundle: true,
@@ -110,4 +110,4 @@ const clientResult = await build({
 if ((!result || result.errors?.length) || (!clientResult || clientResult.errors?.length)) {
   process.exit(1)
 }
-console.log('dsh-docx-proofread built: dist/index.js + dist/client.js')
+console.log('dsh-wordsmith built: dist/index.js + dist/client.js')
