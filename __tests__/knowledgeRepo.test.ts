@@ -121,4 +121,17 @@ describe('知识库 添加/管理/显示', () => {
     const files = await listFilenamesInRepository('测试知识库')
     expect(files.sort()).toEqual(['指南.pdf', '规范.docx'])
   })
+
+  it('按 vec0 模块列出知识库，不误删合法前缀或混入影子表和其他表 (#6)', async () => {
+    const db = await initLanceDB()
+    const before = await listRepositories()
+    const names = ['_资料', 'sqliteDemo', 'vec0资料']
+    for (const name of names) {
+      await createRepository(name, MODEL, 'key', 'http://localhost')
+    }
+    await db.exec('CREATE TABLE vec0_history (content TEXT)')
+    await db.exec('CREATE VIRTUAL TABLE vec0_search USING fts5(content)')
+
+    expect((await listRepositories()).sort()).toEqual([...before, ...names].sort())
+  })
 })
