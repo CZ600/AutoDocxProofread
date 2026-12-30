@@ -32,11 +32,10 @@ import { getEmbedding } from './chat'
 import { loadVecExtension } from './sqliteVec'
 import { writeLog } from './logger'
 
-// vec0 扩展是否已加载（单连接上只需加载一次）
-let vecLoaded = false
-
-// 单例 sqlite 连接（知识库专用，独立于 database.ts 的 app.db，避免与业务表耦合）
+// 启动预加载和界面请求共享初始化任务，扩展和维度缓存都就绪后才发布连接。
 let db: Database | null = null
+let initializing: Promise<Database> | null = null
+let closing: Promise<void> | null = null
 
 const DB_PATH_SUFFIX = path.join(app.getPath('userData'), 'vector-db', 'knowledge.db')
 
@@ -130,76 +129,90 @@ async function embedSingle(text: string, modelName: string, apiKey: string, apiU
  * 返回 Database 实例（兼容旧返回类型签名，调用方只当它是个连接对象）。
  */
 export async function initLanceDB(): Promise<Database> {
+  if (closing) await closing
   if (db) return db
+  if (!initializing) {
+    initializing = openKnowledgeDB().finally(() => {
+      initializing = null
+    })
+  }
+  return initializing
+}
+
+async function openKnowledgeDB(): Promise<Database> {
+  let connection: Database | null = null
   try {
     const dir = path.dirname(DB_PATH_SUFFIX)
     const fs = await import('fs')
     await fs.promises.mkdir(dir, { recursive: true })
 
-    db = await open({ filename: DB_PATH_SUFFIX, driver: sqlite3.Database })
-
-    if (!vecLoaded) {
-      await loadVecExtension(db)
-      vecLoaded = true
-    }
-
-    // 预加载所有知识库表的维度到内存（从 sqlite_master 读建表语句解析）
-    await refreshTableDimensions()
+    connection = await open({ filename: DB_PATH_SUFFIX, driver: sqlite3.Database })
+    await loadVecExtension(connection)
+    await refreshTableDimensions(connection)
+    db = connection
     console.log(`✅ Connected to knowledge DB (sqlite-vec) at ${DB_PATH_SUFFIX}`)
+    return connection
   } catch (error: any) {
+    if (connection) {
+      await connection.close().catch(err => console.error('Failed to close incomplete knowledge DB:', err))
+    }
     console.error('Failed to init knowledge DB:', error)
     throw new Error(`数据库连接失败: ${error.message}`)
   }
-  return db
+}
+
+/** 跳过表名再识别模块和列定义，避免名称里的 USING vec0( 或 FLOAT[123] 干扰解析。 */
+function parseRepositorySchema(name: string, sql: string) {
+  const header = /^CREATE\s+VIRTUAL\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?/i.exec(sql)
+  if (!header) return
+  const definition = sql.slice(header[0].length)
+  const vecTable =
+    /^(?:"(?:[^"]|"")*"|`[^`]*`|'[^']*'|\[[^\]]*\]|[\w$\u0080-\uFFFF]+)\s+USING\s+vec0\s*\(/i.exec(definition)
+  if (!vecTable) return
+  const columns = definition.slice(vecTable[0].length)
+  const dimension = /\bFLOAT\s*\[\s*(\d+)\s*\]/i.exec(columns)
+  return { name, dimension: dimension ? Number(dimension[1]) : 0 }
+}
+
+/** rootpage 排除普通表和影子表；只认实际的 vec0 模块，不按用户填写的表名筛选。 */
+async function readRepositorySchemas(connection: Database) {
+  const rows = await connection.all<{ name: string; sql: string }[]>(
+    `SELECT name, sql FROM sqlite_master WHERE type = 'table' AND rootpage = 0`
+  )
+  return rows.flatMap(({ name, sql }) => parseRepositorySchema(name, sql) ?? [])
 }
 
 /** 从建表 SQL 里解析向量维度，重建 tableDimensions 缓存 */
-async function refreshTableDimensions(): Promise<void> {
+async function refreshTableDimensions(connection: Database): Promise<void> {
+  const rows = await readRepositorySchemas(connection)
   tableDimensions.clear()
-  if (!db) return
-  const rows = await db.all(
-    `SELECT sql FROM sqlite_master WHERE type='table' AND sql LIKE '%vec0%'`
-  )
-  for (const row of rows) {
-    // 匹配 FLOAT[dim] 或 FLOAT[ dim ]
-    const m = /(\w+)\s*\(?[^)]*FLOAT\[\s*(\d+)\s*\]/.exec(row.sql || '')
-    if (m) {
-      // 提取表名。sanitizeTableName 现在会保留中文/空格/斜杠等字符作为表名，
-      // 而建表语句里这类表名会被双引号包裹（如 CREATE VIRTUAL TABLE "我的Repo 1"）。
-      // 故分两种情况匹配：引号包裹则取引号内全部内容，否则取连续非空白字符。
-      // 注意 JS 正则 \w 不匹配中文，旧的 (\w+) 会把 "测试数据库" 解析失败。
-      const sql = row.sql || ''
-      const nameMatch =
-        /CREATE\s+VIRTUAL\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?`([^`]+)`/i.exec(sql) ||
-        /CREATE\s+VIRTUAL\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?"([^"]+)"/i.exec(sql) ||
-        /CREATE\s+VIRTUAL\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?\[([^\]]+)\]/i.exec(sql) ||
-        /CREATE\s+VIRTUAL\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?([^\s"`\[\].]+)/i.exec(sql)
-      if (nameMatch) {
-        // 表名保持原样大小写存储（sanitizeTableName 不再 toLowerCase，
-        // SQLite 双引号标识符区分大小写；建表时 sanitize 什么，这里就存什么）。
-        tableDimensions.set(nameMatch[1], parseInt(m[2], 10))
-      }
-    }
+  for (const { name, dimension } of rows) {
+    if (dimension) tableDimensions.set(name, dimension)
   }
 }
 
-/** 关闭连接（沿用原签名） */
-export async function closeLanceDB(): Promise<void> {
-  if (db) {
-    try {
-      await db.close()
+/** 正在初始化时先等待它完成，失败的连接由 openKnowledgeDB 清理。 */
+export function closeLanceDB(): Promise<void> {
+  if (closing) return closing
+  if (!initializing && !db) return Promise.resolve()
+  closing = (initializing ?? Promise.resolve(db!))
+    .then(
+      connection => connection.close(),
+      () => undefined
+    )
+    .catch(error => console.error('Failed to close knowledge DB:', error))
+    .finally(() => {
       db = null
-      vecLoaded = false
-      console.log('✅ Knowledge DB connection closed')
-    } catch (error) {
-      console.error('Failed to close knowledge DB:', error)
-    }
-  }
+      tableDimensions.clear()
+      closing = null
+    })
+  return closing
 }
 
 /** 检查表是否存在 */
 async function tableExists(tableName: string): Promise<boolean> {
-  const row = await db!.get(`SELECT name FROM sqlite_master WHERE type='table' AND name = ?`, tableName)
+  const connection = await initLanceDB()
+  const row = await connection.get(`SELECT name FROM sqlite_master WHERE type='table' AND name = ?`, tableName)
   return !!row
 }
 
@@ -207,10 +220,10 @@ async function tableExists(tableName: string): Promise<boolean> {
 async function getTableDimension(tableName: string): Promise<number> {
   const cached = tableDimensions.get(tableName)
   if (cached) return cached
-  const row = await db!.get(`SELECT sql FROM sqlite_master WHERE type='table' AND name = ?`, tableName)
+  const connection = await initLanceDB()
+  const row = await connection.get(`SELECT sql FROM sqlite_master WHERE type='table' AND name = ?`, tableName)
   if (!row?.sql) return 0
-  const m = /FLOAT\[\s*(\d+)\s*\]/.exec(row.sql)
-  const dim = m ? parseInt(m[1], 10) : 0
+  const dim = parseRepositorySchema(tableName, row.sql)?.dimension ?? 0
   if (dim) tableDimensions.set(tableName, dim)
   return dim
 }
@@ -219,30 +232,11 @@ async function getTableDimension(tableName: string): Promise<number> {
 // 🗃️ 数据库级操作（跨表）
 // ========================
 
-/**
- * 获取所有知识库名称（= 所有 vec0 虚拟表名，过滤系统表与 shadow tables）。
- *
- * 关键点：sqlite-vec 的每个 vec0 虚拟表在底层会派生一组名为 "<表名>_info" /
- * "<表名>_chunks" / "<表名>_rowids" / "<表名>_vector_chunks00" 等 shadow tables
- * 来实际存放向量数据。这些 shadow tables 在 sqlite_master 里 type 同样是 'table'，
- * 但它们的 rootpage > 0，且 sql 是普通 CREATE TABLE（不含 vec0）。
- * 而虚拟表本身 rootpage = 0（无独立根页，由扩展动态驱动）。
- *
- * 因此用 rootpage = 0 精确筛选虚拟表，避免把 shadow tables 当成知识库列出
- * （否则用户建一个名为 "123" 的库，会看到 t_123_info 等 10+ 个"假"知识库）。
- * 兼容性兜底：再叠加 sql LIKE '%vec0%'，即便某些 SQLite 版本对虚拟表 rootpage 处理不同也能命中。
- */
+/** 获取所有知识库名称，保留原始大小写与前缀。 */
 export async function listRepositories(): Promise<string[]> {
   try {
-    await initLanceDB()
-    const rows = await db!.all(
-      `SELECT name FROM sqlite_master
-       WHERE type='table'
-         AND name NOT LIKE 'sqlite_%'
-         AND substr(name,1,1) <> '_'
-         AND (rootpage = 0 OR sql LIKE '%vec0%')`
-    )
-    return rows.map((r: any) => r.name)
+    const rows = await readRepositorySchemas(await initLanceDB())
+    return rows.map(row => row.name)
   } catch (error: any) {
     console.error('Failed to list repositories:', error)
     throw new Error(`获取知识库列表失败: ${error.message}`)
